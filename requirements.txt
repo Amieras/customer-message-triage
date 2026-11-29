@@ -1,0 +1,29 @@
+# Customer Message Triage — Python dependencies
+
+# Data processing and dataset files
+pandas
+numpy
+openpyxl
+datasets
+
+# Model training and fine-tuning
+torch
+transformers
+trl
+peft
+accelerate
+bitsandbytes
+sentencepiece
+
+# Unsloth fine-tuning
+unsloth
+
+# Evaluation and analysis
+scikit-learn
+matplotlib
+
+# Streamlit apps
+streamlit
+
+# Environment configuration
+python-dotenv

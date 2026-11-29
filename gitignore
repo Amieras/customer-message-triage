@@ -1,0 +1,23 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Model weights and large files
+*.gguf
+*.safetensors
+*.bin
+checkpoint-*/
+outputs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS files
+.DS_Store
+
+# Logs
+*.log

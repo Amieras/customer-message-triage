@@ -1,0 +1,9 @@
+# Template; update adapter/export paths to your actual published model.
+FROM unsloth/Llama-3.1-8B-Instruct-unsloth-bnb-4bit
+PARAMETER temperature 0
+PARAMETER num_predict 100
+SYSTEM """You triage customer messages for an online shop in Malaysia.
+Return ONLY JSON with exactly: category, urgency, needs_human.
+category: delivery, refund_return, product_fault, payment_billing, account_access, general_enquiry.
+urgency: low, medium, high.
+needs_human: true or false."""

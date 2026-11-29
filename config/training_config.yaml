@@ -1,0 +1,41 @@
+# Actual Customer Message Triage training settings (screenshots + README)
+project_name: "customer-message triage 51"
+base_model: "unsloth/Llama-3.1-8B-Instruct-unsloth-bnb-4bit"
+method: "LoRA"
+framework: "Unsloth"
+dataset:
+  examples: 780
+  format: "JSONL: system, user, assistant"
+  file: "train_column_all_boost2_b7fix.jsonl"
+training:
+  epochs: 3
+  context_length: 1024
+  learning_rate: 0.0002
+  batch_size: 2
+  gradient_accumulation_steps: 4
+  effective_batch_size: 8
+  weight_decay: 0.01
+  optimizer: "AdamW 8-bit"
+  lr_scheduler: "Linear"
+  warmup_steps: 10
+  save_steps: 50
+  eval_steps: 50
+  early_stopping_patience: 0
+  seed: 3407
+  gradient_checkpointing: "Unsloth"
+  offload_layers: false
+  packing: false
+  assistant_completions_only: true
+lora:
+  rank: 32
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+labels:
+  category: [delivery, refund_return, product_fault, payment_billing, account_access, general_enquiry]
+  urgency: [low, medium, high]
+  needs_human: [true, false]
+evaluation:
+  test_questions: 100
+  fine_tuned_score_percent: 69
+  base_model_score: "Not available"
