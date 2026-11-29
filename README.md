@@ -1,307 +1,184 @@
----
-base_model: unsloth/Llama-3.1-8B-Instruct-unsloth-bnb-4bit
-license: llama3.1
-language:
-  - en
-  - es
-  - fr 
-  - hi
-  - ms
-  - ta
-  - zh
-pipeline_tag: text-generation
-library_name: peft
-tags:
-  - unsloth
-  - transformers
-  - llama
-  - text-generation
-  - customer-triage
----
+# Customer Message Triage
 
-# Llama-3.1-8B-Triage-SJECT
+A fine-tuned Llama 3.1 8B Instruct model that classifies customer messages for a fictional Malaysian online shop into a structured triage record.
 
-This is my fine-tuned model for customer-message triage. I trained it to classify customer messages for an online shop in Malaysia using LoRA with Unsloth.
+The model predicts the message **category**, **urgency**, and whether **human support is needed**.
 
-The model identifies the type of customer issue, assigns an urgency level, and determines whether the message should be handled by a human agent.
+## Overview
 
-## What it does
+This project explores supervised fine-tuning (SFT) with LoRA to make an instruction-following model more consistent at customer-message triage and structured JSON output.
 
-I developed this model to help organize customer-service messages and make it easier to identify which issues require attention.
+### Example
 
-The model returns a JSON object with three fields:
+**Input**
+```text
+My parcel never arrived and I was charged twice.
+```
 
-- **category** – the type of customer issue
-- **urgency** – the priority level of the message
-- **needs_human** – whether human assistance is required
-
-The model supports six categories:
-
-| Category | Description |
-|---|---|
-| `delivery` | Delivery delays, tracking, missing parcels and courier-related issues |
-| `refund_return` | Refund requests, returns, exchanges and cancellations |
-| `product_fault` | Damaged, defective or malfunctioning products |
-| `payment_billing` | Payment failures, billing problems and transaction issues |
-| `account_access` | Login, account recovery and account access problems |
-| `general_enquiry` | General questions and enquiries |
-
-The urgency levels are `low`, `medium`, and `high`. The `needs_human` field returns either `true` or `false`.
-
-Example output:
-
+**Output**
 ```json
 {
   "category": "delivery",
-  "urgency": "high",
-  "needs_human": true
+  "urgency": "medium",
+  "needs_human": false
 }
 ```
 
-## How to use it
+## Labels
 
-I used a system prompt to instruct the model to perform customer-message triage and return only the required JSON output.
+| Field | Values |
+|---|---|
+| `category` | `delivery`, `refund_return`, `product_fault`, `payment_billing`, `account_access`, `general_enquiry` |
+| `urgency` | `low`, `medium`, `high` |
+| `needs_human` | `true`, `false` |
 
-### System prompt
+The intended output is a JSON object containing these three fields.
 
-```text
-You triage customer messages for an online shop in Malaysia.
-Read the message and reply with ONLY a JSON object with
-exactly these keys: category, urgency, needs_human.
+## Model
 
-category is one of:
-delivery, refund_return, product_fault, payment_billing,
-account_access, general_enquiry.
+- **Fine-tuned model:** Llama 3.1 8B Instruct
+- **Base model:** `unsloth/Llama-3.1-8B-Instruct-unsloth-bnb-4bit`
+- **Fine-tuning method:** Supervised Fine-Tuning (SFT) with LoRA
+- **Training framework:** Unsloth
+- **Model adapter:** [Hugging Face](https://huggingface.co/sofyaa/Llama-3.1-8B-triage-SJECT)
 
-urgency is one of:
-low, medium, high.
+The model is shared as an adapter, so the base model is also required when loading it for inference.
 
-needs_human is true or false.
-```
+## Results & Evaluation
 
-### Example Python code
+The fine-tuned model achieved **69%** on the project's evaluation set.
 
-```python
-import torch
-from transformers import AutoTokenizer, AutoModelForCausalLM
+| Metric | Result |
+|---|---:|
+| Fine-tuned model evaluation score | 69% |
+| Base model score | Not available |
+| Evaluation set | 100 messages |
 
-model_name = "YOUR_HUGGINGFACE_MODEL_REPO"
+The evaluation included examples involving ambiguous messages, multiple issues, urgency, follow-up messages, and varied message styles.
 
-tokenizer = AutoTokenizer.from_pretrained(model_name)
+> The base model was not evaluated using the same setup, so this result should not be interpreted as a measured improvement over the base model.
 
-model = AutoModelForCausalLM.from_pretrained(
-    model_name,
-    torch_dtype=torch.float16,
-    device_map="auto"
-)
+## Dataset
 
-system_prompt = """
-You triage customer messages for an online shop in Malaysia.
-Read the message and reply with ONLY a JSON object with
-exactly these keys: category, urgency, needs_human.
-
-category is one of:
-delivery, refund_return, product_fault, payment_billing,
-account_access, general_enquiry.
-
-urgency is one of:
-low, medium, high.
-
-needs_human is true or false.
-"""
-
-customer_message = (
-    "My parcel has been delayed for two weeks "
-    "and I need it urgently."
-)
-
-messages = [
-    {"role": "system", "content": system_prompt},
-    {"role": "user", "content": customer_message}
-]
-
-input_text = tokenizer.apply_chat_template(
-    messages,
-    tokenize=False,
-    add_generation_prompt=True
-)
-
-inputs = tokenizer(
-    input_text,
-    return_tensors="pt"
-).to(model.device)
-
-outputs = model.generate(
-    **inputs,
-    max_new_tokens=100,
-    temperature=0.0,
-    do_sample=False
-)
-
-generated_tokens = outputs[0][
-    inputs["input_ids"].shape[1]:
-]
-
-response = tokenizer.decode(
-    generated_tokens,
-    skip_special_tokens=True
-)
-
-print(response)
-```
-
-Replace `YOUR_HUGGINGFACE_MODEL_REPO` with the name of my actual Hugging Face repository.
-
-## Training data
-
-I used a dataset containing **780 customer-message examples** for training.
-
-The dataset consists of customer-service scenarios covering the six classification categories. I included different types of messages, such as routine enquiries, difficult cases, ambiguous messages, urgency-related situations and cases that may require human assistance.
-
-The training data is formatted as JSONL, with system, user and assistant messages.
+The training dataset contains **780 examples** prepared for six-category triage. Examples include English, Malay, mixed-language, and some multilingual messages, along with targeted examples for ambiguity, urgency, and multiple issues.
 
 ### Category distribution
 
-| Category | Number of examples |
+| Category | Examples |
 |---|---:|
-| Refund / Return | 174 |
-| Delivery | 151 |
-| Payment / Billing | 124 |
-| Product Fault | 119 |
-| Account Access | 112 |
-| General Enquiry | 100 |
+| `refund_return` | 174 |
+| `delivery` | 151 |
+| `payment_billing` | 124 |
+| `product_fault` | 119 |
+| `account_access` | 112 |
+| `general_enquiry` | 100 |
 | **Total** | **780** |
 
 ### Urgency distribution
 
-| Urgency | Number of examples |
+| Urgency | Examples |
 |---|---:|
-| Medium | 440 |
-| Low | 178 |
-| High | 162 |
-| **Total** | **780** |
+| `low` | 178 |
+| `medium` | 440 |
+| `high` | 162 |
 
-### Human escalation distribution
+### Human-review distribution
 
-| Needs human | Number of examples |
+| `needs_human` | Examples |
 |---|---:|
-| False | 434 |
-| True | 346 |
-| **Total** | **780** |
+| `true` | 346 |
+| `false` | 434 |
 
-### Languages
+## Fine-Tuning Method
 
-The dataset includes messages written in English and Malay, as well as mixed-language and multilingual examples. The examples were designed to represent different customer communication styles, including informal messages and code-switching.
+### Why LoRA?
 
-## Training
-
-I fine-tuned the model using **LoRA (Low-Rank Adaptation)** with Unsloth.
-
-I chose LoRA because it allows me to fine-tune a pretrained language model without updating all of its original parameters. Instead, LoRA trains additional adapter parameters on selected model layers, making the training process more memory-efficient.
-
-The purpose of the training was to improve the model's ability to understand customer messages and consistently classify the category, urgency and human-escalation requirement.
+LoRA was selected to adapt the model without updating all of its parameters. This reduces the training footprint compared with full fine-tuning and is practical for a structured classification task with a relatively small dataset.
 
 ### Training configuration
 
-| Parameter | Setting |
+| Setting | Value |
 |---|---|
-| Fine-tuning method | LoRA |
+| Method | SFT with LoRA |
+| Framework | Unsloth |
 | Epochs | 3 |
-| Context length | 1024 |
-| Learning rate | 0.0002 |
-| LoRA rank | 32 |
+| Maximum sequence length | 1,024 |
+| Learning rate | `0.0002` |
+| LoRA rank (`r`) | 32 |
 | LoRA alpha | 32 |
 | LoRA dropout | 0.05 |
-| Target modules | all linear |
+| Target modules | `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` |
 | Optimizer | AdamW 8-bit |
-| Learning rate scheduler | Linear |
+| Learning-rate scheduler | Linear |
 | Batch size | 2 |
 | Gradient accumulation | 4 |
 | Effective batch size | 8 |
 | Weight decay | 0.01 |
 | Warmup steps | 10 |
-| Save steps | 50 |
-| Evaluation steps | 50 |
-| Early stopping patience | 0 |
-| Seed | 3407 |
+| Evaluation interval | 50 steps |
+| Save interval | 50 steps |
+| Random seed | 3407 |
 | Gradient checkpointing | Unsloth |
-| Offload layers | Off |
 | Packing | Disabled |
-| Assistant completions only | Enabled |
+| Assistant-completions-only training | Enabled |
 
-### Training graphs
+## Training Monitoring
 
-During training, I monitored the following graphs:
+Training and evaluation loss, gradient norm, and learning-rate behaviour were monitored during training.
 
-- Training Loss
-- Gradient Norm
-- Learning Rate
-- Evaluation Loss
+- Training loss decreased during the run.
+- Evaluation loss decreased overall, with some fluctuations.
+- Gradient norm fluctuated more during earlier training and generally became lower later.
 
-The training loss decreased during the training process, showing that the model was learning from the training examples.
+These observations are useful for monitoring the run, but they do not alone establish generalization performance.
 
-The gradient norm fluctuated more during the early training steps and became generally lower later in training.
+## Repository Structure
 
-The learning rate followed a linear schedule after the warmup steps.
+```text
+customer-message-triage/
+├── assets/       # Training and evaluation visualizations
+├── config/       # Training configuration
+├── data/         # Dataset files, prompts, and labeling documentation
+├── results/      # Evaluation outputs and reports
+├── serving/      # Serving and deployment-related files
+├── tools/        # Dataset utilities and evaluation scripts
+├── .gitignore
+├── LICENSE
+├── README.md
+└── requirements.txt
+```
 
-The evaluation loss decreased overall, although some fluctuations occurred between evaluation points.
+## Getting the Model
 
-I included the training graphs in my project documentation to show the training process and how the model behaved during fine-tuning.
+The fine-tuned adapter is hosted on Hugging Face:
 
-## Evaluation
+**[sofyaa/Llama-3.1-8B-triage-SJECT](https://huggingface.co/sofyaa/Llama-3.1-8B-triage-SJECT)**
 
-I evaluated the fine-tuned model using the test questions from `triage_test_100_questions.xlsx`.
+Refer to the Hugging Face model page and the project's `serving/` folder for loading and serving details.
 
-The evaluation dataset contains **100 customer messages** designed to test the model on different customer-service scenarios.
+## Limitations & Future Improvements
 
-The evaluation includes challenging situations such as ambiguous messages, multiple issues in one message, urgent cases, follow-up messages and different communication styles.
+- The model may misclassify ambiguous messages or messages containing multiple issues.
+- Urgency and human-review decisions can be subjective and depend on label consistency.
+- Performance may vary across Malay, mixed-language, and multilingual messages.
+- The model may occasionally produce invalid JSON or incorrect predictions.
+- The evaluation score indicates that further improvements are needed.
+- It should not be used as the sole decision-maker for customer-service escalation, payment disputes, account-security issues, or other sensitive cases.
 
-### Evaluation results
+Possible next steps include expanding and refining difficult examples, reviewing label consistency, conducting error analysis, and evaluating the base and fine-tuned models under the same benchmark.
 
-My fine-tuned model achieved a reported score of **69%**.
+## License
 
-| Model | Score |
-|---|---:|
-| Base model | Not available in this report |
-| Fine-tuned model | **69%** |
+- **Code:** MIT License (see `LICENSE`).
+- **Model:** Built on Llama 3.1 8B Instruct and subject to the Llama 3.1 Community License and its applicable terms.
+- **Dataset:** Review the dataset sources and permissions documented in the repository before reuse.
 
-For a fair comparison, the base model and fine-tuned model should be evaluated using the same test examples, system prompt and generation settings.
+## Acknowledgements
 
-The evaluation results show that the fine-tuned model learned to perform the customer-message triage task, although further improvement is needed to increase its accuracy, particularly on difficult cases.
+- [Unsloth](https://github.com/unslothai/unsloth) for the fine-tuning framework.
+- Meta for the Llama model family.
+- The training platform and project guidance.
 
-## Limitations and risks
+## Author
 
-There are still some limitations to this model.
-
-- The model may misclassify messages, especially when a customer describes multiple issues in one message.
-- Urgency can be subjective, so the model may assign the wrong priority level.
-- The model may incorrectly determine whether human assistance is required.
-- Performance may vary across languages, mixed-language messages, slang and spelling mistakes.
-- The training dataset is relatively small compared with real-world customer-service data.
-- Synthetic or curated examples may not fully represent real customer behaviour.
-- The model may occasionally generate invalid JSON or unexpected labels, so its output should be validated before use.
-- High-risk, complicated or safety-related cases should be reviewed by a human agent.
-
-This model is intended to assist with customer-message triage and should not be used as a replacement for human customer support.
-
-## Licence
-
-This model is fine-tuned from Llama 3.1. Its use and distribution must comply with the applicable Llama 3.1 license requirements.
-
-My project code and other project materials may have separate licensing terms.
-
-## Code and project repository
-
-GitHub repository: [https://github.com/Amieras/customer-message-triage](https://github.com/Amieras/customer-message-triage)
-
-## Model information
-
-- **Developed by:** sofiyaa
-- **Base model:** `unsloth/Llama-3.1-8B-Instruct-unsloth-bnb-4bit`
-- **Fine-tuning method:** LoRA
-- **Training framework:** Unsloth
-- **Reported evaluation score:** 69%
-
-This model was fine-tuned using Unsloth and Hugging Face's TRL library.
-
-[Unsloth GitHub](https://github.com/unslothai/unsloth)
+[Amieras](https://github.com/Amieras)
